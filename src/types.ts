@@ -39,7 +39,8 @@ export const ROSTER_KEY = 'control_pre_entreno_roster_v2';
 export const SHEETS_URL_KEY = 'control_pre_entreno_sheets_url_v2';
 export const DEFAULT_SHEETS_WEBHOOK_URL =
   'https://script.google.com/macros/s/AKfycbwkXpfffA7vS7vG4n30NzqxqN73EauKoLZxxXhMtSe9ve2ovVEa5Y81oZEpKUryUDrK/exec';
-export const DEFAULT_PUBLIC_APP_URL = 'https://control-pre-entreno.ai.studio';
+export const DEFAULT_PUBLIC_APP_URL =
+  'https://emilianosperanza-dot.github.io/Control-Pre-Entrenamiento/';
 export const COACH_PIN = '1984';
 
 export const DEFAULT_ROSTER: string[] = [

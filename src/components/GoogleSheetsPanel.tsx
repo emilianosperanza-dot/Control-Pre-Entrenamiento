@@ -78,7 +78,7 @@ export function GoogleSheetsPanel({
   const [publicAppUrl, setPublicAppUrl] = useState(() => {
     try {
       return (
-        localStorage.getItem('control_pre_entreno_public_url_v1') ||
+        localStorage.getItem('control_pre_entreno_public_url_v2') ||
         DEFAULT_PUBLIC_APP_URL
       );
     } catch {
@@ -132,9 +132,9 @@ export function GoogleSheetsPanel({
     }
     try {
       if (trimmed) {
-        localStorage.setItem('control_pre_entreno_public_url_v1', trimmed);
+        localStorage.setItem('control_pre_entreno_public_url_v2', trimmed);
       } else {
-        localStorage.removeItem('control_pre_entreno_public_url_v1');
+        localStorage.removeItem('control_pre_entreno_public_url_v2');
       }
     } catch {
       // ignore storage errors
