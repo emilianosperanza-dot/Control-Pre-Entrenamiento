@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Pre-Entreno | Gestión de Plantilla</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        pitch: {
+                            50: '#ecfdf5',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            900: '#064e3b',
+                        },
+                        slate: {
+                            850: '#151e2e',
+                            950: '#0a0f1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para animaciones y transiciones suaves */
+        body {
+            background-color: #0a0f1a;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .scale-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .scale-btn:active {
+            transform: scale(0.92);
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Ocultar scrollbar en selectores horizontales pero permitir scroll */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Contenedor de Notificaciones (Toast) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Modal de Confirmación Personalizado (Sin confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-sm w-full p-6 shadow-2xl fade-in">
+            <div class="flex items-center gap-3 text-amber-400 mb-3">
+                <div class="p-2 bg-amber-500/10 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white">¿Reiniciar registros?</h3>
+            </div>
+            <p class="text-slate-400 text-sm mb-6 leading-relaxed">
+                Esta acción eliminará todos los cuestionarios del día actual para comenzar la siguiente sesión de entrenamiento desde cero.
+            </p>
+            <div class="flex gap-3">
+                <button id="cancel-reset-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition-colors">
+                    Cancelar
+                </button>
+                <button id="confirm-reset-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition-colors shadow-lg shadow-rose-900/30">
+                    Sí, limpiar día
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de PIN para el Entrenador -->
+    <div id="pin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-xs w-full p-6 shadow-2xl fade-in">
+            <div class="flex items-center gap-3 text-emerald-400 mb-3">
+                <div class="p-2 bg-emerald-500/10 rounded-xl">
+                    <i data-lucide="lock" class="w-5 h-5"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white">Acceso Entrenador</h3>
+            </div>
+            <p class="text-slate-400 text-xs mb-4">
+                Introduce tu PIN para ver los registros y gestionar la plantilla.
+            </p>
+            <input type="password" id="coach-pin-input" inputmode="numeric" maxlength="6" placeholder="Introduce el PIN" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-lg font-bold tracking-widest text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-4">
+            <div class="flex gap-2">
+                <button type="button" id="cancel-pin-btn" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition-colors">
+                    Cancelar
+                </button>
+                <button type="button" id="submit-pin-btn" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-colors">
+                    Entrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cabecera Principal -->
+    <header class="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-3xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <!-- Logo y Título -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-full bg-slate-900 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-900/40 overflow-hidden shrink-0">
+                        <img src="1000020718.png" alt="Escudo C.F.U. Mira-Sol Baco" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='https://placehold.co/100x100/064e3b/34d399?text=BACO';">
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">
+                            Control <span class="text-emerald-400">Pre-Entreno</span>
+                        </h1>
+                        <p class="text-[11px] text-emerald-400/90 font-semibold leading-none mt-0.5">C.F.U. Mira-Sol Baco</p>
+                        <p id="current-date" class="text-[11px] text-slate-400 font-medium capitalize mt-0.5"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Selector de Vistas (Tabs) -->
+            <nav class="flex p-1 bg-slate-900 rounded-xl border border-slate-800 w-full sm:w-auto">
+                <button id="tab-player" class="flex-1 sm:flex-none flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow-sm">
+                    <i data-lucide="user-check" class="w-4 h-4"></i>
+                    <span>Jugador</span>
+                </button>
+                <button id="tab-coach" class="flex-1 sm:flex-none flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-slate-200">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>Entrenador</span>
+                    <span id="coach-badge" class="ml-0.5 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-emerald-400 font-bold">0</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-6 pb-16">
+
+        <!-- ========================================== -->
+        <!-- VISTA 1: JUGADOR (Formulario Diario)       -->
+        <!-- ========================================== -->
+        <section id="view-player" class="fade-in space-y-5">
+            <!-- Tarjeta de Bienvenida -->
+            <div class="bg-gradient-to-r from-emerald-950/60 to-slate-900 border border-emerald-500/20 rounded-2xl p-4 sm:p-5 flex items-start gap-3.5">
+                <div class="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0 mt-0.5">
+                    <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h2 class="text-sm font-bold text-white">Cuestionario de Bienestar Diario</h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                        Responde con sinceridad antes de saltar al campo. Tu cuerpo técnico ajustará las cargas si es necesario.
+                    </p>
+                </div>
+            </div>
+
+            <form id="wellness-form" class="space-y-5">
+                <!-- 1. Identificación del Jugador -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <label for="player-select" class="text-sm font-bold text-white flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-slate-800 text-emerald-400 text-xs flex items-center justify-center font-bold">1</span>
+                            ¿Quién eres?
+                        </label>
+                        <button type="button" id="toggle-name-mode" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
+                            Escribir nombre manual
+                        </button>
+                    </div>
+
+                    <!-- Desplegable de Plantilla -->
+                    <div id="select-wrapper" class="relative">
+                        <select id="player-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3.5 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 appearance-none cursor-pointer">
+                            <option value="" disabled selected>Selecciona tu nombre...</option>
+                            <option value="10 - Carlos Mendoza">10 - Carlos Mendoza</option>
+                            <option value="1 - Lucas Fernández">1 - Lucas Fernández</option>
+                            <option value="4 - Mateo Silva">4 - Mateo Silva</option>
+                            <option value="8 - Javier Ruiz">8 - Javier Ruiz</option>
+                            <option value="9 - Adrián Torres">9 - Adrián Torres</option>
+                            <option value="14 - Hugo Navarro">14 - Hugo Navarro</option>
+                            <option value="6 - Diego Romero">6 - Diego Romero</option>
+                            <option value="7 - Pablo Ortega">7 - Pablo Ortega</option>
+                            <option value="2 - Marcos Vázquez">2 - Marcos Vázquez</option>
+                            <option value="11 - Sergio Molina">11 - Sergio Molina</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <!-- Input Manual (Oculto por defecto) -->
+                    <div id="input-wrapper" class="hidden">
+                        <input type="text" id="player-input" placeholder="Ej: 17 - David García" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3.5 text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <!-- 2. Escala de Descanso (1-10) -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-slate-800 text-emerald-400 text-xs flex items-center justify-center font-bold">2</span>
+                                ¿Cómo has descansado?
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-1 ml-8">Calidad y horas de sueño de anoche</p>
+                        </div>
+                        <div class="text-right">
+                            <span id="sleep-value-display" class="text-2xl font-extrabold text-emerald-400 tabular-nums">-</span>
+                            <span class="text-xs text-slate-500 font-medium">/10</span>
+                        </div>
+                    </div>
+
+                    <div id="sleep-scale" class="grid grid-cols-5 sm:grid-cols-10 gap-2 pt-1">
+                        <!-- Generado dinámicamente por JS -->
+                    </div>
+                    <div class="flex justify-between text-[11px] font-medium text-slate-500 px-1">
+                        <span>Muy mal (1)</span>
+                        <span id="sleep-label" class="text-slate-300 font-semibold">Selecciona un valor</span>
+                        <span>Excelente (10)</span>
+                    </div>
+                </div>
+
+                <!-- 3. Escala de Energía (1-10) -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-slate-800 text-emerald-400 text-xs flex items-center justify-center font-bold">3</span>
+                                Nivel de energía actual
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-1 ml-8">¿Con cuántas fuerzas llegas al entrenamiento?</p>
+                        </div>
+                        <div class="text-right">
+                            <span id="energy-value-display" class="text-2xl font-extrabold text-emerald-400 tabular-nums">-</span>
+                            <span class="text-xs text-slate-500 font-medium">/10</span>
+                        </div>
+                    </div>
+
+                    <div id="energy-scale" class="grid grid-cols-5 sm:grid-cols-10 gap-2 pt-1">
+                        <!-- Generado dinámicamente por JS -->
+                    </div>
+                    <div class="flex justify-between text-[11px] font-medium text-slate-500 px-1">
+                        <span>Agotado (1)</span>
+                        <span id="energy-label" class="text-slate-300 font-semibold">Selecciona un valor</span>
+                        <span>Al 100% (10)</span>
+                    </div>
+                </div>
+
+                <!-- 4. Molestia o Lesión -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-slate-800 text-emerald-400 text-xs flex items-center justify-center font-bold">4</span>
+                                ¿Tienes alguna molestia que te limite entrenar al 100%?
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-1 ml-8">Dolor muscular, sobrecarga o golpe reciente</p>
+                        </div>
+                    </div>
+
+                    <!-- Botones de selección Sí / No -->
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <button type="button" id="injury-no" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl border-2 font-bold text-sm transition-all border-emerald-500 bg-emerald-500/10 text-emerald-400">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            No, estoy bien
+                        </button>
+                        <button type="button" id="injury-yes" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl border-2 font-bold text-sm transition-all border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600">
+                            <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                            Sí, tengo molestia
+                        </button>
+                    </div>
+
+                    <!-- Campo de texto condicional -->
+                    <div id="injury-details-wrapper" class="hidden pt-2 fade-in space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="injury-zone" class="block text-xs font-semibold text-rose-300 mb-1.5">
+                                    Zona afectada:
+                                </label>
+                                <select id="injury-zone" class="w-full bg-slate-950 border border-rose-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+                                    <option value="">Selecciona una zona...</option>
+                                    <option value="Isquiotibiales">Isquiotibiales</option>
+                                    <option value="Cuádriceps">Cuádriceps</option>
+                                    <option value="Aductores">Aductores</option>
+                                    <option value="Gemelo / Sóleo">Gemelo / Sóleo</option>
+                                    <option value="Tobillo">Tobillo</option>
+                                    <option value="Rodilla">Rodilla</option>
+                                    <option value="Espalda / Lumbar">Espalda / Lumbar</option>
+                                    <option value="Otra zona">Otra zona</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="injury-severity" class="block text-xs font-semibold text-rose-300 mb-1.5">
+                                    Nivel de limitación:
+                                </label>
+                                <select id="injury-severity" class="w-full bg-slate-950 border border-rose-500/40 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+                                    <option value="Leve (puede entrenar)">Leve (puede entrenar)</option>
+                                    <option value="Moderada (adaptar carga)">Moderada (adaptar carga)</option>
+                                    <option value="Fuerte (no entrenar)">Fuerte (no entrenar)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="injury-text" class="block text-xs font-semibold text-rose-300 mb-1.5">
+                                Describe brevemente la molestia:
+                            </label>
+                            <textarea id="injury-text" rows="2" placeholder="Ej: Ligera sobrecarga al esprintar..." class="w-full bg-slate-950 border border-rose-500/50 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botón Principal de Envío -->
+                <button type="submit" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-xl shadow-emerald-900/30 transition-all flex items-center justify-center gap-2.5">
+                    <i data-lucide="send" class="w-5 h-5 stroke-[2.5]"></i>
+                    Enviar registro
+                </button>
+            </form>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- VISTA 2: ENTRENADOR (Panel de Control)     -->
+        <!-- ========================================== -->
+        <section id="view-coach" class="hidden fade-in space-y-6">
+            
+            <!-- Tarjetas de Métricas del Equipo -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <!-- Respuestas -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between text-slate-400 mb-2">
+                        <span class="text-xs font-semibold">Registros</span>
+                        <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-count" class="text-2xl font-extrabold text-white tabular-nums">0</span>
+                        <span class="text-xs text-slate-500">hoy</span>
+                    </div>
+                </div>
+
+                <!-- Media Descanso -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between text-slate-400 mb-2">
+                        <span class="text-xs font-semibold">Media Descanso</span>
+                        <i data-lucide="moon" class="w-4 h-4 text-sky-400"></i>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-sleep" class="text-2xl font-extrabold text-white tabular-nums">-</span>
+                        <span class="text-xs text-slate-500">/10</span>
+                    </div>
+                </div>
+
+                <!-- Media Energía -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between text-slate-400 mb-2">
+                        <span class="text-xs font-semibold">Media Energía</span>
+                        <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-energy" class="text-2xl font-extrabold text-white tabular-nums">-</span>
+                        <span class="text-xs text-slate-500">/10</span>
+                    </div>
+                </div>
+
+                <!-- Alertas / Molestias -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between text-slate-400 mb-2">
+                        <span class="text-xs font-semibold">Con Alerta</span>
+                        <i data-lucide="alert-octagon" class="w-4 h-4 text-rose-400"></i>
+                    </div>
+                    <div class="flex items-baseline gap-1">
+                        <span id="stat-alerts" class="text-2xl font-extrabold text-rose-400 tabular-nums">0</span>
+                        <span class="text-xs text-slate-500">jug.</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra de Acciones y Filtros -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+                    <button data-filter="all" class="filter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-white border border-slate-700 transition-colors">
+                        Todos
+                    </button>
+                    <button data-filter="red" class="filter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-rose-400 border border-slate-800 hover:border-rose-500/40 transition-colors flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-rose-500"></span> Alerta
+                    </button>
+                    <button data-filter="yellow" class="filter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-amber-400 border border-slate-800 hover:border-amber-500/40 transition-colors flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span> Precaución
+                    </button>
+                    <button data-filter="green" class="filter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-emerald-400 border border-slate-800 hover:border-emerald-500/40 transition-colors flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Óptimo
+                    </button>
+                </div>
+
+                <button id="open-reset-modal" class="shrink-0 flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-rose-950/50 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 text-xs font-bold transition-all">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    Limpiar / Reiniciar día
+                </button>
+            </div>
+
+            <!-- Paneles de Configuración: Plantilla y Google Sheets -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Gestión de Plantilla -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
+                            Gestionar plantilla
+                        </h3>
+                        <span id="roster-count" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="new-player-name" placeholder="Ej: 15 - Iker López" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="button" id="add-player-btn" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-colors shrink-0">
+                            Añadir
+                        </button>
+                    </div>
+                    <div id="roster-list" class="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                        <!-- Generado dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Conexión con Google Sheets -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i data-lucide="sheet" class="w-4 h-4 text-sky-400"></i>
+                                Google Sheets
+                            </h3>
+                            <span id="sheets-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Sin conectar</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            Pega la URL de tu aplicación web de <strong>Google Apps Script</strong> para enviar los registros a tu hoja de cálculo automáticamente.
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="url" id="sheets-url-input" placeholder="https://script.google.com/macros/s/..." class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <button type="button" id="save-sheets-url-btn" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors shrink-0">
+                            Guardar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Tarjetas de Jugadores -->
+            <div id="players-list" class="grid grid-cols-1 gap-3">
+                <!-- Generado dinámicamente por JS -->
+            </div>
+
+            <!-- Estado Vacío -->
+            <div id="empty-state" class="hidden bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl p-10 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-slate-800 flex items-center justify-center mx-auto mb-3 text-slate-500">
+                    <i data-lucide="clipboard-x" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-sm font-bold text-slate-300">No hay registros para mostrar</h3>
+                <p class="text-xs text-slate-500 mt-1">Los cuestionarios que envíen los jugadores aparecerán aquí en tiempo real.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer discreto -->
+    <footer class="border-t border-slate-900 py-4 text-center text-xs text-slate-600">
+        Control Pre-Entreno • Datos guardados localmente en este dispositivo
+    </footer>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN Y ESTADO INICIAL
+        // ==========================================
+        const STORAGE_KEY = 'control_pre_entreno_data_v1';
+        const ROSTER_KEY = 'control_pre_entreno_roster_v1';
+        const SHEETS_URL_KEY = 'control_pre_entreno_sheets_url_v1';
+        const COACH_PIN = '1984'; // PIN secreto del entrenador
+        let isCoachUnlocked = false;
+
+        const DEFAULT_ROSTER = [
+            '10 - Carlos Mendoza',
+            '1 - Lucas Fernández',
+            '4 - Mateo Silva',
+            '8 - Javier Ruiz',
+            '9 - Adrián Torres',
+            '14 - Hugo Navarro',
+            '6 - Diego Romero',
+            '7 - Pablo Ortega',
+            '2 - Marcos Vázquez',
+            '11 - Sergio Molina'
+        ];
+
+        const INITIAL_MOCK_DATA = [
+            {
+                id: 'm1',
+                name: '10 - Carlos Mendoza',
+                sleep: 8,
+                energy: 9,
+                hasInjury: false,
+                injuryDetails: '',
+                timestamp: '09:12'
+            },
+            {
+                id: 'm2',
+                name: '4 - Mateo Silva',
+                sleep: 6,
+                energy: 6,
+                hasInjury: false,
+                injuryDetails: '',
+                timestamp: '09:18'
+            },
+            {
+                id: 'm3',
+                name: '9 - Adrián Torres',
+                sleep: 4,
+                energy: 5,
+                hasInjury: true,
+                injuryZone: 'Isquiotibiales',
+                injurySeverity: 'Moderada (adaptar carga)',
+                injuryDetails: 'Molestia en el isquiotibial derecho al acelerar fuerte.',
+                timestamp: '09:24'
+            },
+            {
+                id: 'm4',
+                name: '1 - Lucas Fernández',
+                sleep: 9,
+                energy: 8,
+                hasInjury: false,
+                injuryDetails: '',
+                timestamp: '09:30'
+            }
+        ];
+
+        const SCALE_LABELS = {
+            1: 'Pésimo', 2: 'Muy bajo', 3: 'Bajo', 4: 'Regular',
+            5: 'Aceptable', 6: 'Normal', 7: 'Bien', 8: 'Muy bien',
+            9: 'Genial', 10: 'Excelente'
+        };
+
+        // Estado de la aplicación
+        let records = [];
+        let roster = [];
+        let sheetsUrl = '';
+        let activeFilter = 'all';
+        let isManualName = false;
+        let formState = {
+            sleep: null,
+            energy: null,
+            hasInjury: false
+        };
+
+        // ==========================================
+        // INICIALIZACIÓN
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            displayCurrentDate();
+            loadData();
+            renderRosterUI();
+            updateSheetsStatusUI();
+            renderScaleButtons('sleep-scale', 'sleep');
+            renderScaleButtons('energy-scale', 'energy');
+            setupEventListeners();
+            renderCoachDashboard();
+        });
+
+        function displayCurrentDate() {
+            const options = { weekday: 'long', day: 'numeric', month: 'long' };
+            const today = new Date().toLocaleDateString('es-ES', options);
+            document.getElementById('current-date').textContent = today;
+        }
+
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    records = JSON.parse(saved);
+                } else {
+                    records = [...INITIAL_MOCK_DATA];
+                    saveData();
+                }
+
+                const savedRoster = localStorage.getItem(ROSTER_KEY);
+                roster = savedRoster ? JSON.parse(savedRoster) : [...DEFAULT_ROSTER];
+                sheetsUrl = localStorage.getItem(SHEETS_URL_KEY) || '';
+            } catch (e) {
+                records = [...INITIAL_MOCK_DATA];
+                roster = [...DEFAULT_ROSTER];
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+                localStorage.setItem(ROSTER_KEY, JSON.stringify(roster));
+                localStorage.setItem(SHEETS_URL_KEY, sheetsUrl);
+            } catch (e) {
+                console.error('Error guardando datos localmente', e);
+            }
+        }
+
+        // ==========================================
+        // GESTIÓN DE PLANTILLA
+        // ==========================================
+        function renderRosterUI() {
+            // Actualizar desplegable de la vista Jugador
+            const select = document.getElementById('player-select');
+            const currentValue = select.value;
+            select.innerHTML = '<option value="" disabled selected>Selecciona tu nombre...</option>' +
+                roster.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+            if (roster.includes(currentValue)) {
+                select.value = currentValue;
+            }
+
+            // Actualizar lista editable en la vista Entrenador
+            document.getElementById('roster-count').textContent = roster.length;
+            const list = document.getElementById('roster-list');
+            if (roster.length === 0) {
+                list.innerHTML = '<p class="text-[11px] text-slate-500 text-center py-2">No hay jugadores en la lista.</p>';
+                return;
+            }
+
+            list.innerHTML = roster.map((name, index) => `
+                <div class="flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                    <span class="text-xs text-slate-200 truncate">${escapeHtml(name)}</span>
+                    <button type="button" onclick="removePlayer(${index})" class="text-slate-500 hover:text-rose-400 transition-colors p-0.5" title="Eliminar jugador">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function addPlayer() {
+            const input = document.getElementById('new-player-name');
+            const name = input.value.trim();
+            if (!name) return;
+            if (roster.some(p => p.toLowerCase() === name.toLowerCase())) {
+                showToast('Ese jugador ya está en la plantilla.', 'error');
+                return;
+            }
+            roster.push(name);
+            input.value = '';
+            saveData();
+            renderRosterUI();
+            showToast('Jugador añadido a la plantilla.', 'success');
+        }
+
+        function removePlayer(index) {
+            roster.splice(index, 1);
+            saveData();
+            renderRosterUI();
+            showToast('Jugador eliminado.', 'info');
+        }
+
+        function updateSheetsStatusUI() {
+            const input = document.getElementById('sheets-url-input');
+            const badge = document.getElementById('sheets-status');
+            input.value = sheetsUrl;
+            if (sheetsUrl) {
+                badge.textContent = 'Conectado';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+            } else {
+                badge.textContent = 'Sin conectar';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (e) {
+                console.error('Error guardando datos localmente', e);
+            }
+        }
+
+        // ==========================================
+        // LÓGICA DE SEMÁFORO (CÓDIGO DE COLORES)
+        // ==========================================
+        function getPlayerStatus(record) {
+            // Rojo si tiene molestia o descanso < 5 o energía < 5
+            if (record.hasInjury || record.sleep < 5 || record.energy < 5) {
+                return {
+                    key: 'red',
+                    label: record.hasInjury ? 'Molestia' : 'Fatiga alta',
+                    badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+                    borderClass: 'border-l-rose-500',
+                    dotClass: 'bg-rose-500'
+                };
+            }
+            // Amarillo para precaución (valores 5 o 6)
+            if (record.sleep <= 6 || record.energy <= 6) {
+                return {
+                    key: 'yellow',
+                    label: 'Precaución',
+                    badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                    borderClass: 'border-l-amber-500',
+                    dotClass: 'bg-amber-500'
+                };
+            }
+            // Verde para óptimo (7-10 y sin molestias)
+            return {
+                key: 'green',
+                label: 'Óptimo',
+                badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+                borderClass: 'border-l-emerald-500',
+                dotClass: 'bg-emerald-500'
+            };
+        }
+
+        // ==========================================
+        // RENDERIZADO DE ESCALAS INTERACTIVAS 1-10
+        // ==========================================
+        function renderScaleButtons(containerId, type) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.value = i;
+                btn.textContent = i;
+                btn.className = 'scale-btn h-11 rounded-xl font-bold text-sm border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500 hover:bg-slate-800 focus:outline-none';
+                
+                btn.addEventListener('click', () => selectScaleValue(type, i));
+                container.appendChild(btn);
+            }
+        }
+
+        function selectScaleValue(type, value) {
+            formState[type] = value;
+
+            // Actualizar display numérico y etiqueta
+            const display = document.getElementById(`${type}-value-display`);
+            const label = document.getElementById(`${type}-label`);
+            display.textContent = value;
+            label.textContent = SCALE_LABELS[value];
+
+            // Color dinámico según puntuación
+            let activeColorClasses = '';
+            let textColorClass = '';
+            if (value <= 4) {
+                activeColorClasses = 'bg-rose-500 border-rose-400 text-white shadow-lg shadow-rose-900/40';
+                textColorClass = 'text-rose-400';
+            } else if (value <= 6) {
+                activeColorClasses = 'bg-amber-500 border-amber-400 text-slate-950 shadow-lg shadow-amber-900/40';
+                textColorClass = 'text-amber-400';
+            } else {
+                activeColorClasses = 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-lg shadow-emerald-900/40';
+                textColorClass = 'text-emerald-400';
+            }
+
+            display.className = `text-2xl font-extrabold tabular-nums ${textColorClass}`;
+
+            // Actualizar estilo de botones
+            const buttons = document.getElementById(`${type}-scale`).querySelectorAll('button');
+            buttons.forEach(btn => {
+                const val = Number(btn.dataset.value);
+                if (val === value) {
+                    btn.className = `scale-btn h-11 rounded-xl font-extrabold text-sm border focus:outline-none scale-105 ${activeColorClasses}`;
+                } else {
+                    btn.className = 'scale-btn h-11 rounded-xl font-bold text-sm border border-slate-800 bg-slate-950 text-slate-500 hover:text-slate-200 hover:border-slate-600 focus:outline-none';
+                }
+            });
+        }
+
+        // ==========================================
+        // EVENT LISTENERS
+        // ==========================================
+        function setupEventListeners() {
+            // Navegación entre pestañas
+            document.getElementById('tab-player').addEventListener('click', () => switchTab('player'));
+            document.getElementById('tab-coach').addEventListener('click', () => switchTab('coach'));
+
+            // Cambiar entre desplegable y texto manual
+            document.getElementById('toggle-name-mode').addEventListener('click', (e) => {
+                isManualName = !isManualName;
+                const selectWrap = document.getElementById('select-wrapper');
+                const inputWrap = document.getElementById('input-wrapper');
+                if (isManualName) {
+                    selectWrap.classList.add('hidden');
+                    inputWrap.classList.remove('hidden');
+                    e.target.textContent = 'Elegir de la lista';
+                    document.getElementById('player-input').focus();
+                } else {
+                    inputWrap.classList.add('hidden');
+                    selectWrap.classList.remove('hidden');
+                    e.target.textContent = 'Escribir nombre manual';
+                }
+            });
+
+            // Botones de Molestia (Sí / No)
+            const btnNo = document.getElementById('injury-no');
+            const btnYes = document.getElementById('injury-yes');
+            const detailsWrap = document.getElementById('injury-details-wrapper');
+
+            btnNo.addEventListener('click', () => {
+                formState.hasInjury = false;
+                btnNo.className = 'flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl border-2 font-bold text-sm transition-all border-emerald-500 bg-emerald-500/10 text-emerald-400';
+                btnYes.className = 'flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl border-2 font-bold text-sm transition-all border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600';
+                detailsWrap.classList.add('hidden');
+            });
+
+            btnYes.addEventListener('click', () => {
+                formState.hasInjury = true;
+                btnYes.className = 'flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl border-2 font-bold text-sm transition-all border-rose-500 bg-rose-500/10 text-rose-400';
+                btnNo.className = 'flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl border-2 font-bold text-sm transition-all border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600';
+                detailsWrap.classList.remove('hidden');
+                document.getElementById('injury-text').focus();
+            });
+
+            // Envío del formulario
+            document.getElementById('wellness-form').addEventListener('submit', handleFormSubmit);
+
+            // Filtros del panel entrenador
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeFilter = btn.dataset.filter;
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('bg-slate-800', 'text-white', 'border-slate-700');
+                        b.classList.add('bg-slate-900', 'border-slate-800');
+                    });
+                    btn.classList.remove('bg-slate-900', 'border-slate-800');
+                    btn.classList.add('bg-slate-800', 'text-white', 'border-slate-700');
+                    renderCoachDashboard();
+                });
+            });
+
+            // Modal de reinicio
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('open-reset-modal').addEventListener('click', () => {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+            document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            });
+            document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+                records = [];
+                saveData();
+                renderCoachDashboard();
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                showToast('Registros del día reiniciados correctamente', 'info');
+            });
+
+            // Gestión de plantilla
+            document.getElementById('add-player-btn').addEventListener('click', addPlayer);
+            document.getElementById('new-player-name').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addPlayer();
+                }
+            });
+
+            // Guardar URL de Google Sheets
+            document.getElementById('save-sheets-url-btn').addEventListener('click', () => {
+                sheetsUrl = document.getElementById('sheets-url-input').value.trim();
+                saveData();
+                updateSheetsStatusUI();
+                showToast(sheetsUrl ? 'Conexión con Google Sheets guardada.' : 'Conexión eliminada.', 'info');
+            });
+
+            // Modal de PIN del Entrenador
+            const pinModal = document.getElementById('pin-modal');
+            const pinInput = document.getElementById('coach-pin-input');
+            const verifyPin = () => {
+                if (pinInput.value.trim() === COACH_PIN) {
+                    isCoachUnlocked = true;
+                    pinModal.classList.add('hidden');
+                    pinModal.classList.remove('flex');
+                    pinInput.value = '';
+                    switchTab('coach');
+                } else {
+                    showToast('PIN incorrecto.', 'error');
+                    pinInput.value = '';
+                    pinInput.focus();
+                }
+            };
+
+            document.getElementById('cancel-pin-btn').addEventListener('click', () => {
+                pinModal.classList.add('hidden');
+                pinModal.classList.remove('flex');
+                pinInput.value = '';
+            });
+            document.getElementById('submit-pin-btn').addEventListener('click', verifyPin);
+            pinInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') verifyPin();
+            });
+        }
+
+        function switchTab(tab) {
+            if (tab === 'coach' && !isCoachUnlocked) {
+                const pinModal = document.getElementById('pin-modal');
+                pinModal.classList.remove('hidden');
+                pinModal.classList.add('flex');
+                setTimeout(() => document.getElementById('coach-pin-input').focus(), 100);
+                return;
+            }
+
+            const viewPlayer = document.getElementById('view-player');
+            const viewCoach = document.getElementById('view-coach');
+            const tabPlayer = document.getElementById('tab-player');
+            const tabCoach = document.getElementById('tab-coach');
+
+            if (tab === 'player') {
+                viewPlayer.classList.remove('hidden');
+                viewCoach.classList.add('hidden');
+                tabPlayer.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow-sm';
+                tabCoach.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-slate-200';
+            } else {
+                viewCoach.classList.remove('hidden');
+                viewPlayer.classList.add('hidden');
+                tabCoach.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow-sm';
+                tabPlayer.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-slate-200';
+                renderCoachDashboard();
+            }
+        }
+
+        // ==========================================
+        // ENVÍO Y VALIDACIÓN DEL FORMULARIO
+        // ==========================================
+        function handleFormSubmit(e) {
+            e.preventDefault();
+
+            const name = isManualName
+                ? document.getElementById('player-input').value.trim()
+                : document.getElementById('player-select').value;
+
+            if (!name) {
+                showToast('Por favor, selecciona o escribe tu nombre.', 'error');
+                return;
+            }
+            if (!formState.sleep) {
+                showToast('Indica cómo has descansado (1 al 10).', 'error');
+                return;
+            }
+            if (!formState.energy) {
+                showToast('Indica tu nivel de energía actual (1 al 10).', 'error');
+                return;
+            }
+
+            const injuryDetails = formState.hasInjury
+                ? document.getElementById('injury-text').value.trim()
+                : '';
+            const injuryZone = formState.hasInjury
+                ? document.getElementById('injury-zone').value
+                : '';
+            const injurySeverity = formState.hasInjury
+                ? document.getElementById('injury-severity').value
+                : '';
+
+            if (formState.hasInjury && !injuryDetails) {
+                showToast('Por favor, describe brevemente tu molestia.', 'error');
+                return;
+            }
+
+            const now = new Date();
+            const timestamp = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+            const newRecord = {
+                id: Date.now().toString(),
+                name,
+                sleep: formState.sleep,
+                energy: formState.energy,
+                hasInjury: formState.hasInjury,
+                injuryZone,
+                injurySeverity,
+                injuryDetails,
+                timestamp
+            };
+
+            // Si el jugador ya envió hoy, reemplazamos su registro anterior
+            const existingIndex = records.findIndex(r => r.name.toLowerCase() === name.toLowerCase());
+            if (existingIndex !== -1) {
+                records[existingIndex] = newRecord;
+            } else {
+                records.unshift(newRecord);
+            }
+
+            saveData();
+            if (sheetsUrl) {
+                sendToGoogleSheets(newRecord);
+            }
+            resetForm();
+            renderCoachDashboard();
+            showToast(`¡Gracias, ${name.split('-').pop().trim()}! Registro enviado.`, 'success');
+        }
+
+        function sendToGoogleSheets(record) {
+            fetch(sheetsUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(record)
+            }).catch(err => console.error('Error enviando a Google Sheets:', err));
+        }
+
+        function resetForm() {
+            document.getElementById('wellness-form').reset();
+            formState = { sleep: null, energy: null, hasInjury: false };
+
+            // Reset visual de escalas
+            ['sleep', 'energy'].forEach(type => {
+                document.getElementById(`${type}-value-display`).textContent = '-';
+                document.getElementById(`${type}-value-display`).className = 'text-2xl font-extrabold text-emerald-400 tabular-nums';
+                document.getElementById(`${type}-label`).textContent = 'Selecciona un valor';
+                renderScaleButtons(`${type}-scale`, type);
+            });
+
+            // Reset molestia
+            document.getElementById('injury-no').click();
+            document.getElementById('injury-zone').value = '';
+            document.getElementById('injury-severity').value = 'Leve (puede entrenar)';
+            document.getElementById('injury-text').value = '';
+        }
+
+        // ==========================================
+        // RENDERIZADO DEL PANEL DEL ENTRENADOR
+        // ==========================================
+        function renderCoachDashboard() {
+            const count = records.length;
+            document.getElementById('coach-badge').textContent = count;
+            document.getElementById('stat-count').textContent = count;
+
+            if (count === 0) {
+                document.getElementById('stat-sleep').textContent = '-';
+                document.getElementById('stat-energy').textContent = '-';
+                document.getElementById('stat-alerts').textContent = '0';
+                document.getElementById('players-list').innerHTML = '';
+                document.getElementById('empty-state').classList.remove('hidden');
+                return;
+            }
+
+            // Cálculos de medias y alertas
+            const avgSleep = (records.reduce((acc, r) => acc + r.sleep, 0) / count).toFixed(1);
+            const avgEnergy = (records.reduce((acc, r) => acc + r.energy, 0) / count).toFixed(1);
+            const alertCount = records.filter(r => getPlayerStatus(r).key === 'red').length;
+
+            document.getElementById('stat-sleep').textContent = avgSleep;
+            document.getElementById('stat-energy').textContent = avgEnergy;
+            document.getElementById('stat-alerts').textContent = alertCount;
+
+            // Filtrar y ordenar (rojos primero para visibilidad rápida)
+            const priority = { red: 0, yellow: 1, green: 2 };
+            const filtered = records
+                .filter(r => activeFilter === 'all' || getPlayerStatus(r).key === activeFilter)
+                .sort((a, b) => priority[getPlayerStatus(a).key] - priority[getPlayerStatus(b).key]);
+
+            const listContainer = document.getElementById('players-list');
+            const emptyState = document.getElementById('empty-state');
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            listContainer.innerHTML = filtered.map(record => {
+                const status = getPlayerStatus(record);
+                return `
+                    <article class="bg-slate-900 border border-slate-800 border-l-4 ${status.borderClass} rounded-2xl p-4 sm:p-5 transition-all hover:bg-slate-850">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <!-- Nombre y Estado -->
+                            <div class="flex items-start justify-between sm:justify-start gap-3">
+                                <div>
+                                    <h4 class="font-bold text-white text-base leading-snug">${escapeHtml(record.name)}</h4>
+                                    <div class="flex items-center gap-2 mt-1">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${status.badgeClass}">
+                                            <span class="w-1.5 h-1.5 rounded-full ${status.dotClass}"></span>
+                                            ${status.label}
+                                        </span>
+                                        <span class="text-[11px] text-slate-500 font-medium">${record.timestamp} h</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Puntuaciones Descanso / Energía -->
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex-1 sm:flex-none bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-center min-w-[78px]">
+                                    <span class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Descanso</span>
+                                    <span class="text-lg font-extrabold tabular-nums ${record.sleep < 5 ? 'text-rose-400' : record.sleep <= 6 ? 'text-amber-400' : 'text-emerald-400'}">${record.sleep}<span class="text-xs text-slate-600 font-medium">/10</span></span>
+                                </div>
+                                <div class="flex-1 sm:flex-none bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-center min-w-[78px]">
+                                    <span class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Energía</span>
+                                    <span class="text-lg font-extrabold tabular-nums ${record.energy < 5 ? 'text-rose-400' : record.energy <= 6 ? 'text-amber-400' : 'text-emerald-400'}">${record.energy}<span class="text-xs text-slate-600 font-medium">/10</span></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${record.hasInjury && record.injuryDetails ? `
+                            <div class="mt-3.5 bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 flex items-start gap-2.5">
+                                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-400 shrink-0 mt-0.5"></i>
+                                <div class="text-xs sm:text-sm text-rose-200 leading-relaxed space-y-1">
+                                    ${(record.injuryZone || record.injurySeverity) ? `
+                                        <div class="flex flex-wrap gap-1.5">
+                                            ${record.injuryZone ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[11px] font-bold">${escapeHtml(record.injuryZone)}</span>` : ''}
+                                            ${record.injurySeverity ? `<span class="px-2 py-0.5 rounded-md bg-slate-900/70 text-rose-300 border border-rose-500/20 text-[11px] font-semibold">${escapeHtml(record.injurySeverity)}</span>` : ''}
+                                        </div>
+                                    ` : ''}
+                                    <p><strong class="font-bold text-rose-300">Molestia:</strong> ${escapeHtml(record.injuryDetails)}</p>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // UTILIDADES
+        // ==========================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-500 text-slate-950 border-emerald-400',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                info: 'info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl font-bold text-sm fade-in ${styles[type]}`;
+            toast.innerHTML = `<i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

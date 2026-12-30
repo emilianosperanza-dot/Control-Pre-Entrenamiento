@@ -1,0 +1,6 @@
+{
+  "name": "Control Pre-Entreno",
+  "description": "Aplicación de control de bienestar diario pre-entreno para jugadores y cuerpo técnico del C.F.U. Mira-Sol Baco.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
